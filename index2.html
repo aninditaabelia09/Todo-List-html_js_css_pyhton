@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo App - Full Features</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --background: #000430;
+      --secondaryBackground: #171c48;
+      --text: #fff;
+      --purple: #828dff;
+      --teal: #24feee;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+    body {
+      background-color: var(--background);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container { width: 100%; max-width: 500px; margin-top: 50px; }
+
+    .stats-container {
+      padding: 30px;
+      border-radius: 25px;
+      border: 2px solid var(--purple);
+      background-color: var(--secondaryBackground);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+
+    #progressbar { width: 200px; height: 10px; background: #333; border-radius: 10px; margin-top: 15px; overflow: hidden; }
+    #progress { width: 0%; height: 100%; background: var(--teal); transition: 0.4s; }
+
+    .stats-numbers {
+      width: 70px; height: 70px; background: var(--purple);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;
+    }
+
+    form { display: flex; gap: 15px; margin-bottom: 30px; }
+    input { flex: 1; padding: 15px; background: var(--secondaryBackground); border: 1px solid var(--purple); border-radius: 15px; color: white; outline: none; }
+    button[type="submit"] { width: 50px; height: 50px; border-radius: 50%; border: none; background: var(--teal); font-size: 28px; cursor: pointer; }
+
+    .task-list { list-style: none; }
+    .task-item {
+      background: var(--secondaryBackground);
+      padding: 15px; border-radius: 15px; margin-bottom: 15px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .task-content { display: flex; align-items: center; gap: 15px; cursor: pointer; flex: 1; }
+    .checkbox { width: 20px; height: 20px; border: 2px solid var(--teal); border-radius: 50%; }
+    .task-item.completed .checkbox { background: var(--teal); }
+    .task-item.completed span { text-decoration: line-through; color: #888; }
+
+    /* Container untuk 2 Tombol */
+    .actions { display: flex; gap: 10px; }
+    .edit-btn { color: var(--purple); cursor: pointer; font-size: 18px; }
+    .delete-btn { color: #ff5945; cursor: pointer; font-size: 18px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="stats-container">
+    <div class="details">
+      <h1>Todo App</h1>
+      <p>Keep it up!</p>
+      <div id="progressbar"><div id="progress"></div></div>
+    </div>
+    <div class="stats-numbers"><p id="numbers">0 / 0</p></div>
+  </div>
+  
+  <form id="todo-form">
+    <input type="text" id="task-input" placeholder="write your task" autocomplete="off">
+    <button type="submit">+</button>
+  </form>
+  
+  <ul class="task-list" id="task-list"></ul>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+
+<script>
+  const form = document.getElementById('todo-form');
+  const input = document.getElementById('task-input');
+  const list = document.getElementById('task-list');
+  const numbers = document.getElementById('numbers');
+  const progress = document.getElementById('progress');
+
+  let tasks = [];
+
+  // Ambil data dari memori saat refresh
+  window.onload = () => {
+    const saved = localStorage.getItem('tasks');
+    if (saved) { tasks = JSON.parse(saved); renderTasks(); }
+  };
+
+  const updateStats = () => {
+    const completed = tasks.filter(t => t.completed).length;
+    const total = tasks.length;
+    const percent = total === 0 ? 0 : (completed / total) * 100;
+    progress.style.width = `${percent}%`;
+    numbers.innerText = `${completed} / ${total}`;
+
+    if (total > 0 && completed === total) {
+      confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+    }
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (text) {
+      tasks.push({ text, completed: false, id: Date.now() });
+      input.value = "";
+      renderTasks();
+    }
+  });
+
+  const deleteTask = (id) => {
+    tasks = tasks.filter(t => t.id !== id);
+    renderTasks();
+  };
+
+  const toggleTask = (id) => {
+    tasks = tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+    renderTasks();
+  };
+
+  // FITUR EDIT: Memindahkan teks kembali ke kotak input untuk diubah
+  const editTask = (id) => {
+    const taskToEdit = tasks.find(t => t.id === id);
+    input.value = taskToEdit.text; // Masukkan teks ke kotak input
+    tasks = tasks.filter(t => t.id !== id); // Hapus dari daftar sementara
+    renderTasks();
+    input.focus(); // Fokuskan kursor ke kotak input
+  };
+
+  const renderTasks = () => {
+    list.innerHTML = "";
+    tasks.forEach(task => {
+      const li = document.createElement('li');
+      li.className = `task-item ${task.completed ? 'completed' : ''}`;
+      li.innerHTML = `
+        <div class="task-content" onclick="toggleTask(${task.id})">
+          <div class="checkbox"></div>
+          <span>${task.text}</span>
+        </div>
+        <div class="actions">
+          <div class="edit-btn" onclick="editTask(${task.id})">📝</div>
+          <div class="delete-btn" onclick="deleteTask(${task.id})">🗑️</div>
+        </div>
+      `;
+      list.appendChild(li);
+    });
+    updateStats();
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+  };
+</script>
+
+</body>
+</html>
